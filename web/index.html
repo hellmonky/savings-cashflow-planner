@@ -119,11 +119,11 @@
             <div class="ledger-actions"><span class="ledger-switch" role="group" aria-label="明细视图"><button type="button" data-ledger="year" aria-pressed="false">按岁汇总</button><button
               type="button" data-ledger="month" aria-pressed="true">逐月明细</button></span><button class="button small" id="last-month">查看末月</button></div></div>
           <div id="year-view" hidden>
-            <div class="ledger-scroll"><table class="ledger year-ledger"><thead><tr><th>年龄</th><th>月份</th><th>收入合计</th><th>支出合计</th><th>投资收益</th><th>是否动用本金</th><th>本金减少值</th><th>年末余额</th></tr></thead><tbody id="year-body"></tbody></table></div>
+            <div class="ledger-scroll"><table class="ledger year-ledger"><thead><tr><th class="col-age">年龄</th><th class="col-month">月份</th><th class="col-income">收入合计</th><th class="col-expense">支出合计</th><th class="col-interest">投资收益</th><th class="col-drawn">是否动用本金</th><th class="col-drawn">本金减少值</th><th class="col-closing">年末余额</th></tr></thead><tbody id="year-body"></tbody></table></div>
             <p class="ledger-note">当月支出超过收入与投资收益时，差额由账户余额补足，记为动用本金。点击某一岁可查看该岁的逐月明细。</p>
           </div>
           <div id="month-view">
-          <div class="ledger-scroll"><table class="ledger"><thead><tr><th>月份</th><th>月底年龄</th><th>年收益率</th><th>期初余额</th><th>投资收益</th><th>收入</th><th>支出</th><th>是否动用本金</th><th>本金减少值</th><th>期末余额</th></tr></thead><tbody id="cashflow-body"></tbody><tfoot id="cashflow-foot"></tfoot></table></div>
+          <div class="ledger-scroll"><table class="ledger"><thead><tr><th class="col-month">月份</th><th class="col-age">月底年龄</th><th class="col-rate">年收益率</th><th class="col-opening">期初余额</th><th class="col-interest">投资收益</th><th class="col-income">收入</th><th class="col-expense">支出</th><th class="col-drawn">是否动用本金</th><th class="col-drawn">本金减少值</th><th class="col-closing">期末余额</th></tr></thead><tbody id="cashflow-body"></tbody><tfoot id="cashflow-foot"></tfoot></table></div>
           <div class="pagination"><span id="table-range">—</span><div><button class="button small" id="previous-page">上一页</button><button class="button small" id="next-page">下一页</button></div></div>
           </div>
         </section>

@@ -264,10 +264,11 @@
     const mobile = innerWidth <= 760;
     chart.setOption({
       animation: false, textStyle: { fontFamily: 'Instrument, -apple-system, PingFang SC, sans-serif' },
-      legend: { top: 0, left: 'center', itemWidth: 16, itemHeight: 7, textStyle: { fontSize: mobile ? 9 : 11, color: '#777d90' },
+      legend: { top: 0, left: 'center', itemWidth: mobile ? 10 : 16, itemHeight: 7, itemGap: mobile ? 6 : 10,
+        textStyle: { fontSize: mobile ? 9 : 11, color: '#777d90' },
         data: ['月支出', '月收入', '账户余额', '目标遗产', '年收益率'] },
-      grid: [{ left: mobile ? 46 : 58, right: mobile ? 48 : 64, top: 56, height: mobile ? 184 : 218 },
-        { left: mobile ? 46 : 58, right: mobile ? 48 : 64, top: mobile ? 292 : 326, height: 60 }],
+      grid: [{ left: mobile ? 32 : 58, right: mobile ? 34 : 64, top: mobile ? 46 : 56, height: mobile ? 196 : 218 },
+        { left: mobile ? 32 : 58, right: mobile ? 34 : 64, top: mobile ? 296 : 326, height: 60 }],
       tooltip: { trigger: 'axis', confine: true, backgroundColor: '#ffffffed', borderColor: '#e6e8f0',
         textStyle: { fontSize: 11, color: '#24283d' },
         formatter(items) {
@@ -283,15 +284,18 @@
         } },
       axisPointer: { link: [{ xAxisIndex: [0, 1] }], lineStyle: { color: '#b3afca' } },
       xAxis: [0, 1].map(index => ({ type: 'value', gridIndex: index, min: t.startAge, max: t.expectedLifespan,
-        splitNumber: mobile ? 4 : 6, axisLabel: { color: '#9398a7', fontSize: 10, formatter: value => `${Number(value.toFixed(1))}岁`,
+        splitNumber: mobile ? 4 : 6, minInterval: mobile ? 10 : 0, axisLabel: { color: '#9398a7', fontSize: 10,
+          // 窄屏隐藏贴近两端的中间刻度，避免“35岁/40岁”这类标签挤在一起。
+          formatter: value => (mobile && value !== t.startAge && value !== t.expectedLifespan &&
+            (value - t.startAge < 8 || t.expectedLifespan - value < 8)) ? '' : `${Number(value.toFixed(1))}岁`,
           showMinLabel: true, showMaxLabel: true, hideOverlap: true },
         axisLine: { lineStyle: { color: '#e0e3ed' } }, axisTick: { show: false }, splitLine: { show: false } })),
-      yAxis: [{ type: 'value', name: '月收支 / 元', nameTextStyle: { fontSize: 10, color: '#9398a7' }, min: 0,
-        axisLabel: { color: '#9398a7', fontSize: 10, formatter: unitTick }, splitLine: { lineStyle: { color: '#ebedf4' } } },
-      { type: 'value', name: '余额 / 元', nameTextStyle: { fontSize: 10, color: '#9398a7' }, min: value => Math.min(0, value.min),
-        axisLabel: { color: '#9398a7', fontSize: 10, formatter: unitTick }, splitLine: { show: false } },
-      { type: 'value', gridIndex: 1, name: '年收益率 / %', nameTextStyle: { fontSize: 10, color: '#9398a7' },
-        axisLabel: { color: '#9398a7', fontSize: 10, formatter: '{value}%' }, splitNumber: 2,
+      yAxis: [{ type: 'value', name: '月收支 / 元', nameTextStyle: { fontSize: mobile ? 9 : 10, color: '#9398a7' }, min: 0,
+        axisLabel: { color: '#9398a7', fontSize: mobile ? 9 : 10, formatter: unitTick }, splitLine: { lineStyle: { color: '#ebedf4' } } },
+      { type: 'value', name: '余额 / 元', nameTextStyle: { fontSize: mobile ? 9 : 10, color: '#9398a7' }, min: value => Math.min(0, value.min),
+        axisLabel: { color: '#9398a7', fontSize: mobile ? 9 : 10, formatter: unitTick }, splitLine: { show: false } },
+      { type: 'value', gridIndex: 1, name: '年收益率 / %', nameTextStyle: { fontSize: mobile ? 9 : 10, color: '#9398a7' },
+        axisLabel: { color: '#9398a7', fontSize: mobile ? 9 : 10, formatter: '{value}%' }, splitNumber: 2,
         splitLine: { lineStyle: { color: '#ebedf4' } } }],
       series: [line('月支出', 'expense', colors.expense, 0), line('月收入', 'income', colors.income, 0),
         line('账户余额', 'closing_balance', colors.balance, 1, { areaStyle: { color: colors.balance, opacity: .06 } }),
@@ -302,7 +306,7 @@
     }, true);
     $('overview-note').textContent = `上图：左轴为每月收支，右轴为账户余额；下图：对应年龄的年收益率。${s.status !== 'ok' ? '当前余额按零支出计算。' : '余额是计算结果，请在上方三条输入曲线上调整。'}`;
   }
-  const cell = (tag, value) => `<${tag} class="${value < -.005 ? 'negative' : ''}">${money(value)}</${tag}>`;
+  const cell = (tag, value, column) => `<${tag} class="col-${column}${value < -.005 ? ' negative' : ''}">${money(value)}</${tag}>`;
   /** 动用本金：当月支出超过收入与投资收益的部分，由账户余额补足。 */
   const drawn = flow => Math.max(0, flow.expense - flow.income - flow.interest);
   function totals(flows) {
@@ -313,7 +317,8 @@
     }, { income: 0, expense: 0, interest: 0, used: 0, months: 0 });
   }
   const usedCells = (total, tag = 'td') => total.months
-    ? `<${tag}>是 · ${total.months} 个月</${tag}><${tag}>${money(total.used)}</${tag}>` : `<${tag}>否</${tag}><${tag}>—</${tag}>`;
+    ? `<${tag} class="col-drawn">是 · ${total.months} 个月</${tag}><${tag} class="col-drawn">${money(total.used)}</${tag}>`
+    : `<${tag} class="col-muted">否</${tag}><${tag} class="col-muted">—</${tag}>`;
   /** 按岁分组：以每月月初的年龄为准，整岁起步时每岁恰好 12 个月。 */
   function ageYears() {
     const groups = [];
@@ -328,14 +333,14 @@
     const groups = ageYears();
     page = Math.max(0, Math.min(page, groups.length - 1));
     const group = groups[page], rows = group.flows, total = totals(rows);
-    $('cashflow-body').innerHTML = rows.map(flow => `<tr><td>${flow.month}</td><td>${ageText(flow.age)}</td>
-      <td class="${flow.annual_rate_percent < 0 ? 'negative' : ''}">${flow.annual_rate_percent.toFixed(3)}%</td>
-      ${cell('td', flow.opening_balance)}${cell('td', flow.interest)}${cell('td', flow.income)}${cell('td', flow.expense)}
-      ${drawn(flow) > .005 ? `<td class="drawn">是</td>${cell('td', drawn(flow))}` : '<td>否</td><td>—</td>'}${cell('td', flow.closing_balance)}</tr>`).join('');
+    $('cashflow-body').innerHTML = rows.map(flow => `<tr><td class="col-month">${flow.month}</td><td class="col-age">${ageText(flow.age)}</td>
+      <td class="col-rate${flow.annual_rate_percent < 0 ? ' negative' : ''}">${flow.annual_rate_percent.toFixed(3)}%</td>
+      ${cell('td', flow.opening_balance, 'opening')}${cell('td', flow.interest, 'interest')}${cell('td', flow.income, 'income')}${cell('td', flow.expense, 'expense')}
+      ${drawn(flow) > .005 ? `<td class="drawn col-drawn">是</td>${cell('td', drawn(flow), 'drawn')}` : '<td class="col-muted">否</td><td class="col-muted">—</td>'}${cell('td', flow.closing_balance, 'closing')}</tr>`).join('');
     // 首格跨“月份、月底年龄、年收益率”三列，年初、年末余额分别对齐期初、期末两列。
     $('cashflow-foot').innerHTML = `<tr><th colspan="3" scope="row">${group.year} 岁合计 · ${rows.length} 个月</th>
-      ${cell('th', rows[0].opening_balance)}${cell('th', total.interest)}${cell('th', total.income)}${cell('th', total.expense)}${usedCells(total, 'th')}
-      ${cell('th', rows.at(-1).closing_balance)}</tr>`;
+      ${cell('th', rows[0].opening_balance, 'opening')}${cell('th', total.interest, 'interest')}${cell('th', total.income, 'income')}${cell('th', total.expense, 'expense')}${usedCells(total, 'th')}
+      ${cell('th', rows.at(-1).closing_balance, 'closing')}</tr>`;
     $('table-range').textContent = `${group.year} 岁 · 第 ${rows[0].month}–${rows.at(-1).month} 月 / 共 ${result.flows.length} 月`;
     $('previous-page').disabled = page === 0;
     $('next-page').disabled = page === groups.length - 1;
@@ -345,8 +350,8 @@
     $('year-body').innerHTML = ageYears().map((group, index) => {
       const total = totals(group.flows), flows = group.flows;
       return `<tr class="year-row${index === page ? ' active' : ''}" data-year="${index}"><th scope="row"><button type="button" class="link-button">${group.year} 岁</button></th>
-        <td>第 ${flows[0].month}–${flows.at(-1).month} 月</td>${cell('td', total.income)}${cell('td', total.expense)}${cell('td', total.interest)}
-        ${usedCells(total)}${cell('td', flows.at(-1).closing_balance)}</tr>`;
+        <td class="col-month">第 ${flows[0].month}–${flows.at(-1).month} 月</td>${cell('td', total.income, 'income')}${cell('td', total.expense, 'expense')}${cell('td', total.interest, 'interest')}
+        ${usedCells(total)}${cell('td', flows.at(-1).closing_balance, 'closing')}</tr>`;
     }).join('');
   }
   function switchLedger(view) {

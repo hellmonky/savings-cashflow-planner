@@ -134,6 +134,16 @@ table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums;
 .ledger thead th { position:sticky; top:0; }
 .ledger td { text-align:right; padding:9px 10px; border-bottom:1px solid #f0f1f6; }
 .ledger td:first-child,.ledger th:first-child { text-align:left; }
+/* 明细列按含义着色，横向滚动时更容易区分收入、支出、余额和收益率。 */
+.ledger .col-month,.ledger .col-age { color:#5f6575; }
+.ledger .col-rate { color:#93581f; }
+.ledger .col-opening,.ledger .col-closing { color:#37527a; }
+.ledger .col-interest { color:#3f6a91; }
+.ledger .col-income { color:#1f6f67; }
+.ledger .col-expense { color:#5b46b0; }
+.ledger .col-drawn { color:#a33a4a; }
+.ledger .col-muted { color:#9aa0af; }
+.ledger th.col-rate,.ledger th.col-opening,.ledger th.col-closing,.ledger th.col-interest,.ledger th.col-income,.ledger th.col-expense,.ledger th.col-drawn { font-weight:500; }
 .ledger .negative { color:var(--danger); }
 .ledger tfoot th { color:var(--ink); font-size:11px; font-weight:500; background:#fafbfe; border-top:2px solid #e3e5ee; }
 .ledger td.drawn { font-weight:600; }
@@ -175,6 +185,8 @@ footer { text-align:center; font-size:10px; color:#969cad; padding:34px 0 9px; }
   .curve-svg { min-height:145px; } .editor-toolbar { font-size:9px; } .editor-toolbar .button { font-size:9px; }
   .chart-help { font-size:10px; } .income-settings label { flex:1; max-width:none; }
   .totals-strip strong { font-size:14px; } #overview-chart { height:415px; } .overview-card,.ledger-card { padding:19px 16px; }
+  /* 轨迹图在窄屏借满卡片宽度，给折线留出更多横向空间。 */
+  .overview-card #overview-chart { margin:14px -16px 0; width:calc(100% + 32px); }
   .point-table td,.point-table th { padding:4px; } .point-table td:last-child { width:42px; }
   .curve-table .point-table { width:100%; min-width:0; } .curve-table .point-table input { width:100%; } .period-step select,.view-switch button { font-size:9px; }
 }

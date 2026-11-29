@@ -537,6 +537,18 @@ async function main() {
     }, dockedBefore));
     await set(mobile, 'terminal-balance', 10);
     await mobile.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    // 轨迹图在窄屏应占满卡片宽度，图例不再折行压住轴名；明细列按含义着色。
+    check('mobile overview chart uses the full card width', await mobile.evaluate(() => {
+      const card = document.querySelector('.overview-card').getBoundingClientRect().width;
+      const chart = document.getElementById('overview-chart').getBoundingClientRect().width;
+      return chart >= card - 2;
+    }));
+    check('mobile ledger colors distinguish income, expense, balance and rate', await mobile.evaluate(() => {
+      const color = selector => getComputedStyle(document.querySelector(selector)).color;
+      const colors = ['.col-income', '.col-expense', '.col-closing', '.col-rate', '.col-interest']
+        .map(selector => color('#cashflow-body tr ' + selector));
+      return new Set(colors).size === colors.length;
+    }));
     await mobile.locator('[data-mode="budget"]').click(); await verify(mobile, 'mobile budget mode');
     const touchPoint = mobile.locator('#expense-editor circle[data-index="0"]');
     await touchPoint.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
