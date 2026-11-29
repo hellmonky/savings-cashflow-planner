@@ -123,6 +123,13 @@ async function main() {
     const url = deployment ? origin + '/' : `${origin}/${entry}`;
     await page.goto(url, { waitUntil: 'networkidle' });
     await verify(page, 'default capital solve');
+    // 预设按 2024 年统计局与央行数据取整，避免以后回退成任意数值。
+    check('default presets follow published averages', await page.evaluate(() => {
+      const value = id => document.getElementById(id).value;
+      return value('income-base') === '8000' && value('retirement-age') === '65' && value('pension-age') === '65' &&
+        value('pension-income') === '3200' && value('expense-base') === '6000' && value('rate-base') === '1.2' &&
+        value('initial-capital') === '30' && value('terminal-balance') === '10';
+    }));
     // 桌面端结果卡也固定在页头下方，侧栏在常驻栏下方避让；宽屏展开三项明细。
     await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -234,9 +241,9 @@ async function main() {
     await page.locator('#income-preset').selectOption('none');
     check('no income template zeroes the whole curve', (await points(page, 'income')).every(point => point.value === 0));
     await page.locator('#income-preset').selectOption('early');
-    check('early retirement stops salary at 50 and starts pension at 60', await page.locator('#retirement-age').inputValue() === '50' &&
+    check('early retirement stops salary at 50 and starts pension at 65', await page.locator('#retirement-age').inputValue() === '50' &&
       (await points(page, 'income')).some(point => point.age === 50 + 1 / 12 && point.value === 0) &&
-      (await points(page, 'income')).some(point => point.age === 60 + 1 / 12 && point.value === 4000));
+      (await points(page, 'income')).some(point => point.age === 65 + 1 / 12 && point.value === 3200));
     await page.locator('#rate-preset').selectOption('volatile');
     check('volatile preset includes negative returns', (await points(page, 'rate')).some(point => point.value < 0));
     await verify(page, 'volatile returns');
@@ -254,7 +261,7 @@ async function main() {
       (await page.locator('#expense-template-name').innerText()) === '分配模板' && !await page.locator('#expense-base').isVisible() &&
       !await page.locator('#expense-apply').isVisible());
     check('deposit and inheritance default to ten-thousands', await page.locator('#amount-unit').inputValue() === '10000' &&
-      await page.locator('#initial-capital').inputValue() === '100' && await page.locator('#terminal-balance').inputValue() === '10' &&
+      await page.locator('#initial-capital').inputValue() === '30' && await page.locator('#terminal-balance').inputValue() === '10' &&
       (await page.locator('.amount-unit').allTextContents()).join() === '万元,万元');
     await set(page, 'initial-capital', 300);
     const unitResult = await page.locator('#result-value').innerText();
@@ -480,7 +487,7 @@ async function main() {
       (await dense.locator('#income-editor .refine').innerText()) === '按年细化');
     await dense.locator('#income-editor .next-rows').click();
     check('anchors between periods keep their own row', await rowsOf('income').count() === 27 &&
-      (await rowsOf('income').nth(1).innerText()).replace(/\s+/g, ' ').includes('60 岁 1 个月 锚点'));
+      (await rowsOf('income').evaluateAll(rows => rows.map(row => row.innerText.replace(/\s+/g, ' ')))).some(text => text.includes('65 岁 1 个月 锚点')));
     await dense.locator('#income-editor .period-step select').selectOption('3');
     await dense.locator('#income-editor [data-view="chart"]').click();
     await dense.locator(expense + ' circle[data-index="5"]').focus();

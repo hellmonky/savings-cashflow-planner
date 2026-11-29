@@ -43,7 +43,7 @@
             <label class="field">预期寿命<span class="input-unit"><input id="expected-lifespan" type="number" min="0" step="1" value="85"><span>岁</span></span></label>
           </div>
           <div class="unit-row"><span>金额单位</span><select id="amount-unit" aria-label="已有存款和目标遗产的金额单位"><option value="10000" selected>万元</option><option value="1">元</option></select></div>
-          <label class="field budget-field" hidden>当前已有存款<span class="input-unit"><input id="initial-capital" type="number" min="0" step="1" value="100"><span class="amount-unit">万元</span></span></label>
+          <label class="field budget-field" hidden>当前已有存款<span class="input-unit"><input id="initial-capital" type="number" min="0" step="1" value="30"><span class="amount-unit">万元</span></span></label>
           <label class="field">目标遗产余额<span class="input-unit"><input id="terminal-balance" type="number" min="0" step="1" value="10"><span class="amount-unit">万元</span></span></label>
           <p class="field-note">作为寿命终点的余额下限；每个月的账户余额也须不低于零。</p>
           <label class="field rate-convention">收益率口径<select id="rate-mode"><option value="effective">有效年收益率 → 等效月收益率</option><option value="nominal">名义年收益率 ÷ 12</option></select></label>
@@ -73,7 +73,7 @@
           <div class="section-head"><div><p class="eyebrow" id="expense-eyebrow">02 / 生活支出</p><h2 id="expense-title">每个年龄，想怎样生活</h2></div><span class="curve-tag expense-tag" id="expense-tag">月支出 · 元</span></div>
           <div class="preset-bar">
             <label><span id="expense-template-name">支出模板</span><select id="expense-preset" aria-describedby="expense-note"></select></label>
-            <label class="expense-reference">参考月金额<span class="compact-unit"><input type="number" id="expense-base" min="0" step="500" value="8000"><span>元</span></span></label>
+            <label class="expense-reference">参考月金额<span class="compact-unit"><input type="number" id="expense-base" min="0" step="500" value="6000"><span>元</span></span></label>
             <button class="button small expense-reference" id="expense-apply">应用模板</button>
           </div>
           <p class="preset-note" id="expense-note"></p>
@@ -84,13 +84,13 @@
           <div class="section-head"><div><p class="eyebrow" id="income-eyebrow">03 / 可用收入</p><h2>工作、退休与自由选择</h2></div><span class="curve-tag income-tag">月收入 · 元</span></div>
           <div class="preset-bar">
             <label>收入模板<select id="income-preset" aria-describedby="income-note"></select></label>
-            <label>工作月收入<span class="compact-unit"><input type="number" id="income-base" min="0" step="1000" value="12000"><span>元</span></span></label>
+            <label>工作月收入<span class="compact-unit"><input type="number" id="income-base" min="0" step="1000" value="8000"><span>元</span></span></label>
             <button class="button small" id="income-apply">应用模板</button>
           </div>
           <div class="income-settings">
-            <label>退休年龄<input type="number" id="retirement-age" min="0" step="1" value="60"></label>
-            <label>开始领养老金年龄<input type="number" id="pension-age" min="0" step="1" value="60"></label>
-            <label>退休月收入<span class="compact-unit"><input type="number" id="pension-income" min="0" step="500" value="4000"><span>元</span></span></label>
+            <label>退休年龄<input type="number" id="retirement-age" min="0" step="1" value="65"></label>
+            <label>开始领养老金年龄<input type="number" id="pension-age" min="0" step="1" value="65"></label>
+            <label>退休月收入<span class="compact-unit"><input type="number" id="pension-income" min="0" step="100" value="3200"><span>元</span></span></label>
           </div>
           <p class="preset-note" id="income-note"></p>
           <p class="chart-help">工资、养老金或其他收入都可在曲线上调整；相邻锚点可定义快速变化。</p>
@@ -100,7 +100,7 @@
           <div class="section-head"><div><p class="eyebrow" id="rate-eyebrow">04 / 投资收益</p><h2>收益率也可以随时间变化</h2></div><span class="curve-tag rate-tag">年收益率 · %</span></div>
           <div class="preset-bar">
             <label>收益率模板<select id="rate-preset" aria-describedby="rate-note"></select></label>
-            <label>参考年收益率<span class="compact-unit"><input type="number" id="rate-base" step=".1" value="2"><span>%</span></span></label>
+            <label>参考年收益率<span class="compact-unit"><input type="number" id="rate-base" step=".1" value="1.2"><span>%</span></span></label>
             <button class="button small" id="rate-apply">应用模板</button>
           </div>
           <p class="preset-note" id="rate-note"></p>

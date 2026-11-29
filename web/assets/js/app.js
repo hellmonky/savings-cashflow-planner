@@ -143,8 +143,8 @@
     else if (!keepTemplate || !note.dataset.template) { note.textContent = CUSTOM_NOTE; delete note.dataset.template; }
   }
   const DEFAULT_TEMPLATE = { expense: 'aging', income: 'salary', rate: 'fixed' };
-  const DEFAULT_REFERENCES = { 'expense-base': 8000, 'income-base': 12000, 'pension-income': 4000,
-    'retirement-age': 60, 'pension-age': 60, 'rate-base': 2 };
+  const DEFAULT_REFERENCES = { 'expense-base': 6000, 'income-base': 8000, 'pension-income': 3200,
+    'retirement-age': 65, 'pension-age': 65, 'rate-base': 1.2 };
   const referenceIds = Object.keys(DEFAULT_REFERENCES);
   for (const kind of kinds) {
     $(kind + '-preset').innerHTML = [...Object.entries(TEMPLATES[kind]).map(([name, template]) =>
@@ -153,7 +153,7 @@
   }
   function defaults() {
     const config = { mode: 'capital', startAge: 35, expectedLifespan: 85,
-      initialCapital: 1000000, terminalBalance: 100000, rateMode: 'effective' };
+      initialCapital: 300000, terminalBalance: 100000, rateMode: 'effective' };
     for (const kind of kinds) config[`${kind}Points`] = preset(kind, $(kind + '-preset').value, config);
     return config;
   }
