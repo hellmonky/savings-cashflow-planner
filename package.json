@@ -1,0 +1,17 @@
+{
+  "name": "savings-cashflow-planner",
+  "private": true,
+  "description": "存款与收支规划器：基于收入、支出与收益率假设，测算所需存款与可承受支出",
+  "main": "src/index.js",
+  "bin": {
+    "savings-cashflow-planner": "src/cli/index.js",
+    "capital-model": "src/cli/index.js"
+  },
+  "scripts": {
+    "calculate": "node src/cli/index.js",
+    "build": "node scripts/build-static.js",
+    "test": "node --test tests/unit/*.test.js",
+    "test:browser": "node tests/browser/planner.browser.js",
+    "test:deploy": "npm run build && node tests/browser/planner.browser.js --dist"
+  }
+}
