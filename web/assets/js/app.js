@@ -16,18 +16,13 @@
   let state, result, frame = null, page = 0, valid = true, ledgerView = 'month';
   const chart = echarts.init($('overview-chart'), null, { renderer: 'canvas' });
 
-  // 窄屏把结果卡移入页头下方的常驻栏，滚动时始终可见；宽屏放回侧栏原位。
-  const resultCard = document.querySelector('.result-card');
-  const sidebar = document.querySelector('.planning-sidebar');
+  // 结果卡固定在页头下方的常驻栏，滚动到任意位置都能看到；常驻栏高度供侧栏避让。
   const resultDock = $('result-dock');
-  const narrowLayout = window.matchMedia('(max-width: 760px)');
-  function placeResultCard() {
-    if (narrowLayout.matches) resultDock.appendChild(resultCard);
-    else sidebar.insertBefore(resultCard, sidebar.querySelector('.sidebar-note'));
-  }
-  placeResultCard();
-  if (narrowLayout.addEventListener) narrowLayout.addEventListener('change', placeResultCard);
-  else narrowLayout.addListener(placeResultCard);
+  resultDock.appendChild(document.querySelector('.result-card'));
+  const syncDockHeight = () => document.documentElement.style.setProperty('--dock-height', `${resultDock.offsetHeight}px`);
+  if (window.ResizeObserver) new ResizeObserver(syncDockHeight).observe(resultDock);
+  else addEventListener('resize', syncDockHeight);
+  syncDockHeight();
 
   // 页面滚动时收起图表提示框，避免它飘到顶部结果常驻栏上。
   addEventListener('scroll', () => chart.dispatchAction({ type: 'hideTip' }), { passive: true, capture: true });

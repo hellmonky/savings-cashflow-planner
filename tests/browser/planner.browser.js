@@ -123,6 +123,17 @@ async function main() {
     const url = deployment ? origin + '/' : `${origin}/${entry}`;
     await page.goto(url, { waitUntil: 'networkidle' });
     await verify(page, 'default capital solve');
+    // 桌面端结果卡也固定在页头下方，侧栏在常驻栏下方避让；宽屏展开三项明细。
+    await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    check('desktop result dock stays pinned above the sidebar', await page.evaluate(() => {
+      const dock = document.querySelector('.result-dock'), card = document.querySelector('.result-card');
+      const box = dock.getBoundingClientRect(), sidebar = document.querySelector('.planning-sidebar').getBoundingClientRect();
+      return dock.contains(card) && getComputedStyle(dock).position === 'sticky' && Math.abs(box.top) <= 1 &&
+        box.height > 60 && sidebar.top >= box.bottom - 1 &&
+        getComputedStyle(document.querySelector('.result-stats')).display !== 'none';
+    }));
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     // 反算模式：支出是输入，排在收入和收益率之前。
     const cardTops = page => page.evaluate(() => Object.fromEntries(['expense', 'income', 'rate', 'overview'].map(kind =>
       [kind, document.querySelector('.' + kind + '-card').getBoundingClientRect().top + scrollY])));
