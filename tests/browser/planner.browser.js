@@ -549,6 +549,28 @@ async function main() {
         .map(selector => color('#cashflow-body tr ' + selector));
       return new Set(colors).size === colors.length;
     }));
+    // 图表提示框层级要低于顶部结果栏；页面滚动时提示应收起，避免压住规划结果。
+    await mobile.evaluate(() => document.querySelector('.overview-card').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const chartBox = await mobile.locator('#overview-chart').boundingBox();
+    await mobile.touchscreen.tap(chartBox.x + chartBox.width * 0.5, chartBox.y + chartBox.height * 0.3);
+    await mobile.waitForTimeout(300);
+    const tooltip = await mobile.evaluate(() => {
+      const chart = document.getElementById('overview-chart');
+      const tip = [...chart.querySelectorAll('div')].find(node =>
+        getComputedStyle(node).position === 'absolute' && node.textContent.includes('账户余额'));
+      return tip && { z: Number(getComputedStyle(tip).zIndex), opacity: Number(getComputedStyle(tip).opacity),
+        dockZ: Number(getComputedStyle(document.querySelector('.result-dock')).zIndex) };
+    });
+    check('overview tooltip stays below the result dock', !!tooltip && tooltip.opacity > .5 && tooltip.z < tooltip.dockZ);
+    await mobile.evaluate(() => scrollBy({ top: 300, behavior: 'instant' }));
+    await mobile.waitForTimeout(600);
+    check('overview tooltip hides when scrolling', await mobile.evaluate(() => {
+      const chart = document.getElementById('overview-chart');
+      const tip = [...chart.querySelectorAll('div')].find(node =>
+        getComputedStyle(node).position === 'absolute' && node.textContent.includes('账户余额'));
+      return !tip || Number(getComputedStyle(tip).opacity) < .05;
+    }));
+    await mobile.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await mobile.locator('[data-mode="budget"]').click(); await verify(mobile, 'mobile budget mode');
     const touchPoint = mobile.locator('#expense-editor circle[data-index="0"]');
     await touchPoint.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));

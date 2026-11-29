@@ -29,6 +29,9 @@
   if (narrowLayout.addEventListener) narrowLayout.addEventListener('change', placeResultCard);
   else narrowLayout.addListener(placeResultCard);
 
+  // 页面滚动时收起图表提示框，避免它飘到顶部结果常驻栏上。
+  addEventListener('scroll', () => chart.dispatchAction({ type: 'hideTip' }), { passive: true, capture: true });
+
   /**
    * 策略模板。锚点按人生阶段用真实年龄定义（[年龄, 系数， 增量]），数值为“参考值 × 系数 + 增量”。
    * 超出规划范围的部分由模型自动裁剪，所以同一套模板适用于任何起步年龄。
@@ -270,6 +273,8 @@
       grid: [{ left: mobile ? 32 : 58, right: mobile ? 34 : 64, top: mobile ? 46 : 56, height: mobile ? 196 : 218 },
         { left: mobile ? 32 : 58, right: mobile ? 34 : 64, top: mobile ? 296 : 326, height: 60 }],
       tooltip: { trigger: 'axis', confine: true, backgroundColor: '#ffffffed', borderColor: '#e6e8f0',
+        // 提示框层级低于顶部结果常驻栏（z-index 60），不遮挡规划结果。
+        extraCssText: 'z-index:40;',
         textStyle: { fontSize: 11, color: '#24283d' },
         formatter(items) {
           if (!items.length) return '';
