@@ -55,6 +55,8 @@ select { width:100%; border:1px solid #dfe2ec; border-radius:6px; background:#ff
 .result-rule { height:1px; background:#ffffff20; margin:17px 0; }
 .result-line { display:flex; justify-content:space-between; gap:8px; font-size:11px; margin:10px 0; }
 .result-line span { color:#bcb8d4; } .result-line strong { font-weight:500; }
+/* 窄屏把结果卡移入页头下方的常驻栏；宽屏隐藏此容器，结果卡留在侧栏。 */
+.result-dock { display:none; }
 .feasibility { font-size:11px; padding-top:14px; color:#94d1c4; }
 .feasibility.warning { color:#ffd4ac; }
 .sidebar-note { font-size:10px; padding:13px 7px; color:var(--muted); line-height:1.9; }
@@ -156,6 +158,16 @@ footer { text-align:center; font-size:10px; color:#969cad; padding:34px 0 9px; }
   .workspace { grid-template-columns:minmax(0,1fr); gap:18px; } .planning-sidebar { position:static; max-height:none; overflow:visible; }
   .setup-card { padding:20px; } .mode-switch { flex-direction:row; margin:15px 0 20px; } .mode-switch button { flex:1; padding:9px 10px; font-size:12px; }
   .result-card { margin-top:14px; } .result-number strong { font-size:35px; }
+  /* 结果常驻栏：滚动到任意位置都能看到实时结果。 */
+  .result-dock { display:block; position:sticky; top:0; z-index:60; padding:8px 16px 6px; background:var(--bg); box-shadow:0 14px 18px -16px #1c2033; }
+  .result-dock .result-card { margin:0; padding:9px 14px 10px; border-radius:10px; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"eyebrow number" "title number" "detail detail"; column-gap:12px; row-gap:1px; align-items:center; }
+  .result-dock .result-card .eyebrow { grid-area:eyebrow; margin:0; font-size:8px; letter-spacing:1.1px; }
+  .result-dock #result-title { grid-area:title; margin:0; font-size:11px; }
+  .result-dock .result-number { grid-area:number; align-self:center; justify-self:end; margin:0; gap:5px; flex-wrap:nowrap; }
+  .result-dock .result-number strong { font-size:25px; letter-spacing:-.5px; }
+  .result-dock .result-number span { font-size:10px; }
+  .result-dock #result-detail { grid-area:detail; margin-top:3px; min-height:0; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .result-dock .result-rule, .result-dock .result-line, .result-dock .feasibility { display:none; }
   #result-detail { min-height:0; } .sidebar-note { padding-bottom:0; }
   .editor-card { padding:19px 16px; } .section-head { gap:10px; margin-bottom:16px; } h2 { font-size:16px; }
   .curve-tag { font-size:9px; padding:3px 7px; }

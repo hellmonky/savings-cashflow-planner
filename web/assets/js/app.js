@@ -16,6 +16,19 @@
   let state, result, frame = null, page = 0, valid = true, ledgerView = 'month';
   const chart = echarts.init($('overview-chart'), null, { renderer: 'canvas' });
 
+  // 窄屏把结果卡移入页头下方的常驻栏，滚动时始终可见；宽屏放回侧栏原位。
+  const resultCard = document.querySelector('.result-card');
+  const sidebar = document.querySelector('.planning-sidebar');
+  const resultDock = $('result-dock');
+  const narrowLayout = window.matchMedia('(max-width: 760px)');
+  function placeResultCard() {
+    if (narrowLayout.matches) resultDock.appendChild(resultCard);
+    else sidebar.insertBefore(resultCard, sidebar.querySelector('.sidebar-note'));
+  }
+  placeResultCard();
+  if (narrowLayout.addEventListener) narrowLayout.addEventListener('change', placeResultCard);
+  else narrowLayout.addListener(placeResultCard);
+
   /**
    * 策略模板。锚点按人生阶段用真实年龄定义（[年龄, 系数， 增量]），数值为“参考值 × 系数 + 增量”。
    * 超出规划范围的部分由模型自动裁剪，所以同一套模板适用于任何起步年龄。

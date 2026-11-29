@@ -518,6 +518,25 @@ async function main() {
     const mobile = await mobileContext.newPage(); observe(mobile);
     await mobile.goto(url, { waitUntil: 'networkidle' }); await verify(mobile, 'mobile calculation');
     check('mobile has no horizontal page overflow', await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // 窄屏结果卡移入顶部常驻栏：滚动到任意位置都应可见，并随输入实时更新。
+    check('mobile moves the result card into a sticky dock', await mobile.evaluate(() => {
+      const dock = document.querySelector('.result-dock'), card = document.querySelector('.result-card');
+      return !!dock && !!card && dock.contains(card) && getComputedStyle(dock).position === 'sticky' &&
+        dock.getBoundingClientRect().height > 40;
+    }));
+    const dockedBefore = await mobile.locator('#result-value').innerText();
+    await set(mobile, 'terminal-balance', 20);
+    await mobile.waitForFunction(before => document.querySelector('#result-value').textContent !== before, dockedBefore);
+    await mobile.evaluate(() => scrollTo({ top: document.body.scrollHeight * 0.6, behavior: 'instant' }));
+    await mobile.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    check('mobile dock stays pinned and live while scrolling', await mobile.evaluate(before => {
+      const dock = document.querySelector('.result-dock'), card = document.querySelector('.result-card');
+      if (!dock || !card || !dock.contains(card)) return false;
+      const box = dock.getBoundingClientRect();
+      return Math.abs(box.top) <= 1 && box.height > 40 && document.getElementById('result-value').textContent !== before;
+    }, dockedBefore));
+    await set(mobile, 'terminal-balance', 10);
+    await mobile.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await mobile.locator('[data-mode="budget"]').click(); await verify(mobile, 'mobile budget mode');
     const touchPoint = mobile.locator('#expense-editor circle[data-index="0"]');
     await touchPoint.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
