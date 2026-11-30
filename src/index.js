@@ -6,6 +6,7 @@
 const Model = require('./core/model.js');
 const Planner = require('./core/planner.js');
 const Curves = require('./core/curves.js');
+const IncomeTemplates = require('./core/income-templates.js');
 const Files = require('./io/files.js');
 
-module.exports = { ...Model, ...Planner, ...Curves, ...Files };
+module.exports = { ...Model, ...Planner, ...Curves, ...IncomeTemplates, ...Files };

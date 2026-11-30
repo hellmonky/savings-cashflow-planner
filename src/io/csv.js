@@ -4,15 +4,23 @@
   const M = typeof module !== 'undefined' && module.exports ? require('../core/model.js') : root.CapitalModel;
   const key = row => `${row.annual_rate_percent}|${row.months}`;
   function stringify(rows, fields = M.fields) {
-    const integerFields = ['month', 'months', 'lifespan_months'];
-    const preciseFields = ['years', 'age', 'start_age', 'end_age', 'expected_lifespan', 'annual_rate_percent'];
-    const format = (value, field) => {
-      M.finite(value, field);
-      return integerFields.includes(field) ? String(value) : Number(value).toFixed(
-        field === 'monthly_rate_percent' ? 12 : preciseFields.includes(field) ? 8 : 6);
-    };
+    // Number 的最短往返表示保留原计算值；显示精度由表格软件决定。
+    const format = (value, field) => String(M.finite(value, field));
     return '\uFEFF' + fields.join(',') + '\r\n' +
       rows.map(row => fields.map(field => format(row[field], field)).join(',')).join('\r\n') + '\r\n';
+  }
+
+  function matchingRates(annual, monthly) {
+    M.monthlyRate(annual / 100); // 校验年收益率定义域。
+    // 兼容旧 CSV：年利率保留八位、月利率保留十二位小数。
+    const annualError = 5e-9 + 8 * Number.EPSILON * Math.abs(annual);
+    const monthlyError = 5e-13 + 8 * Number.EPSILON * Math.abs(monthly);
+    return ['effective', 'nominal'].some(mode => {
+      const lower = annual - annualError <= -100 ? (mode === 'effective' ? -100 : -100 / 12)
+        : M.monthlyRate((annual - annualError) / 100, mode) * 100;
+      const upper = M.monthlyRate((annual + annualError) / 100, mode) * 100;
+      return monthly >= lower - monthlyError && monthly <= upper + monthlyError;
+    });
   }
 
   function parse(text) {
@@ -47,8 +55,10 @@
       const result = Object.fromEntries(fields.map(field => [field,
         (['net_expense_present_value', 'annual_rate_percent', 'monthly_rate_percent'].includes(field)
           ? M.finite : M.nonnegative)(values[headers.indexOf(field)].trim(), field)]));
-      M.monthlyRate(result.annual_rate_percent / 100);
       if (result.monthly_rate_percent <= -100) throw new Error('月收益率必须大于 -100%');
+      if (!matchingRates(result.annual_rate_percent, result.monthly_rate_percent)) {
+        throw new Error('年收益率与月收益率不符合有效或名义收益率口径');
+      }
       M.positiveInteger(result.months, '总输出月数');
       if (Math.abs(result.years - result.months / 12) > 1e-6) throw new Error('years 与 months 不一致');
       if (modern) {
@@ -58,8 +68,18 @@
             !close(result.initial_capital, Math.max(0, result.liquidity_present_value,
               result.net_expense_present_value + result.terminal_present_value))) throw new Error('收支现值与总本金关系错误');
         const discount = Math.exp(-result.months * Math.log1p(result.monthly_rate_percent / 100));
-        if (discount === 0 || !close(result.terminal_present_value, result.terminal_balance * discount) ||
-            !close(result.projected_terminal_balance, (result.initial_capital - result.net_expense_present_value) / discount)) {
+        // 在同一现值尺度内校验，不能把旧文件六位小数的误差除以极小折现因子。
+        const rateError = Math.expm1(result.months * 5e-15 / (1 + result.monthly_rate_percent / 100));
+        const matchesPv = (pv, future, cancellation = 0) => {
+          const discounted = future * discount;
+          const tolerance = 1e-6 * (1 + discount) + Math.abs(discounted) * rateError +
+            16 * Number.EPSILON * (Math.abs(pv) + Math.abs(discounted) + cancellation);
+          return Number.isFinite(discounted) && Number.isFinite(tolerance) && Math.abs(pv - discounted) <= tolerance;
+        };
+        if (discount === 0 || !Number.isFinite(discount) ||
+            !matchesPv(result.terminal_present_value, result.terminal_balance) ||
+            !matchesPv(result.initial_capital - result.net_expense_present_value, result.projected_terminal_balance,
+              result.initial_capital + Math.abs(result.net_expense_present_value))) {
           throw new Error('期末余额与现值关系错误');
         }
       } else if (!close(result.initial_capital, result.expense_present_value + result.terminal_present_value)) {

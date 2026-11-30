@@ -360,6 +360,52 @@ async function main() {
     check('all zero distribution produces actionable message', (await points(page, 'expense')).every(point => point.value === 0) &&
       (await page.locator('#result-detail').innerText()).includes('全为零'));
 
+    // 模板边界直接对照业务预期金额，避免只比较页面与同一个求解器。
+    const boundary = await browser.newPage({ viewport: { width: 1440, height: 1100 } }); observe(boundary);
+    await boundary.goto(url, { waitUntil: 'networkidle' });
+    const firstIncome = async () => {
+      // 结果卡同步更新，明细表在下一帧绘制，读取前先等该帧完成。
+      await boundary.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+      return boundary.locator('#cashflow-body .col-income').first().evaluate(cell =>
+        Number(cell.textContent.replaceAll(',', '')));
+    };
+    await set(boundary, 'start-age', 62); await set(boundary, 'retirement-age', 60);
+    await boundary.locator('#income-apply').click();
+    check('retired before pension age keeps the income gap', !await boundary.locator('#planner-error').isVisible() &&
+      await firstIncome() === 0 && (await points(boundary, 'income')).some(point => point.age === 65 && point.value === 0) &&
+      Math.abs(money(await boundary.locator('#result-value').innerText()) - 1221586.40) <= .0051);
+    await boundary.locator('#reset-button').click();
+    await set(boundary, 'expected-lifespan', 60); await boundary.locator('#income-apply').click();
+    check('plan ending before retirement retains full salary', !await boundary.locator('#planner-error').isVisible() &&
+      (await points(boundary, 'income')).every(point => point.value === 8000) && await firstIncome() === 8000 &&
+      money(await boundary.locator('#result-value').innerText()) === 0);
+    await set(boundary, 'expected-lifespan', 65); await boundary.locator('#income-apply').click();
+    check('plan ending at retirement has distinct anchors and full salary', !await boundary.locator('#planner-error').isVisible() &&
+      (await points(boundary, 'income')).every(point => point.value === 8000));
+    await boundary.locator('#reset-button').click(); await set(boundary, 'start-age', 64.5);
+    for (const [name, amount] of [['growth', 8000], ['freelance', 10400], ['entrepreneur', 1600]]) {
+      await boundary.locator('#income-preset').selectOption(name);
+      check(name + ' supports less than a year before retirement', !await boundary.locator('#planner-error').isVisible() &&
+        await firstIncome() === amount &&
+        (await points(boundary, 'income')).some(point => point.age === 65 + 1 / 12 && point.value === 3200));
+    }
+    await boundary.locator('#reset-button').click();
+    const safeValue = await boundary.locator('#result-value').innerText(), safeRate = await points(boundary, 'rate');
+    await set(boundary, 'rate-base', 100); await boundary.locator('#rate-apply').click();
+    check('unreliable compounding reports an error and retains the valid plan',
+      (await boundary.locator('#planner-error').innerText()).includes('超出可可靠计算的数值范围') &&
+      (await boundary.locator('#result-value').innerText()) === safeValue &&
+      JSON.stringify(await points(boundary, 'rate')) === JSON.stringify(safeRate));
+    fs.writeFileSync(path.join(output, 'large-weights.json'), JSON.stringify({ format: 'life-capital', version: 1,
+      config: { mode: 'budget', rateMode: 'effective', startAge: 35, expectedLifespan: 36, initialCapital: 100, terminalBalance: 200,
+        incomePoints: [[35, 0], [36, 0]], expensePoints: [[35, 1e11], [36, 1e11]], ratePoints: [[35, 0], [36, 0]] } }));
+    await boundary.locator('#scenario-input').setInputFiles(path.join(output, 'large-weights.json'));
+    await boundary.waitForFunction(() => document.querySelector('#result-detail').textContent.includes('补充存款'));
+    check('large distribution weights cannot conceal an inheritance shortfall',
+      (await boundary.locator('#result-value').innerText()) === '—' &&
+      money(await boundary.locator('#stat-balance').innerText()) === 100);
+    await boundary.close();
+
     // 周期编辑：按季细化、缩放、框选多选、整组拖动、表格精确输入与键盘。
     const dense = await browser.newPage({ viewport: { width: 1440, height: 1100 } }); observe(dense);
     await dense.goto(url, { waitUntil: 'networkidle' });

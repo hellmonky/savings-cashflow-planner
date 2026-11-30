@@ -142,3 +142,51 @@ test('按周期补点保持曲线形状，默认每季，逐月锚点可被校�
   assert.throws(() => M.addPeriodPoints(sparse, -1), /非负数/);
   for (const step of [0, 2.5, -3]) assert.throws(() => M.addPeriodPoints(sparse, undefined, undefined, step), /正整数|非负数/);
 });
+
+test('预算可行性和实际支出不随输入权重的数量级改变', () => {
+  const base = { mode: 'budget', startAge: 35, expectedLifespan: 36,
+    annualRatePercent: 0, initialCapital: 100, terminalBalance: 200 };
+  for (const monthlyExpense of [1e-100, 1, 1e11, 1e100]) {
+    const result = M.plan({ ...base, monthlyExpense }).summary;
+    assert.equal(result.status, 'infeasible');
+    assert.equal(result.meetsTarget, false);
+    assert.equal(result.fundingGap, 100);
+    assert.equal(result.projectedTerminalBalance, 100);
+  }
+  const points = [[35, 1], [35.5, .2], [36, 1.5]];
+  const reference = M.plan({ ...base, initialCapital: 10000, expensePoints: points });
+  for (const factor of [1e-100, 1e-11, 1e11, 1e100]) {
+    const result = M.plan({ ...base, initialCapital: 10000, expensePoints: points.map(([age, value]) => [age, value * factor]) });
+    assert.equal(result.summary.status, reference.summary.status);
+    assert.equal(result.summary.meetsTarget, true);
+    result.flows.forEach((flow, index) => close(flow.expense, reference.flows[index].expense));
+  }
+});
+test('长期亏损与极小现值缺口不能伪装为达到遗产目标', () => {
+  for (const annualRatePercent of [-40, -50, 100]) {
+    const result = M.plan({ mode: 'budget', startAge: 35, expectedLifespan: 85,
+      annualRatePercent, initialCapital: annualRatePercent > 0 ? 0 : 300000, terminalBalance: 100000 }).summary;
+    assert.equal(result.status, 'infeasible');
+    assert.equal(result.meetsTarget, false);
+    assert.ok(result.fundingGap > 0);
+    assert.ok(result.projectedTerminalBalance < 100000);
+  }
+});
+test('长周期正常复利修正浮点残差，正常结果与实际余额约束一致', () => {
+  for (const mode of ['capital', 'budget']) for (const terminalBalance of [0, 100000]) {
+    const result = M.plan({ mode, startAge: 20, expectedLifespan: 120,
+      annualRatePercent: 12, initialCapital: 300000, terminalBalance, monthlyExpense: 8000 });
+    assert.equal(result.summary.status, 'ok');
+    assert.equal(result.summary.meetsTarget, true);
+    assert.ok(result.flows.every(flow => flow.closing_balance >= -.005));
+    assert.ok(result.flows.at(-1).closing_balance >= terminalBalance - .005);
+    close(backward(result.flows, terminalBalance), result.summary.initialCapital);
+  }
+});
+test('复利使金额精度失真时明确拒绝求解，不返回会透支的正常预算', () => {
+  for (const mode of ['capital', 'budget']) {
+    assert.throws(() => M.plan({ mode, startAge: 35, expectedLifespan: 85,
+      annualRatePercent: 100, initialCapital: 300000, terminalBalance: 100000, monthlyExpense: 8000 }),
+    /可可靠计算的数值范围/);
+  }
+});

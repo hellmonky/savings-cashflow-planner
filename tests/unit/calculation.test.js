@@ -166,3 +166,32 @@ test('命令行沿用百分数参数并支持年龄、退休收入与期限校�
   assert.throws(() => CLI.parseArgs(['--monthly-expense']));
   assert.throws(() => CLI.parseArgs(['--unknown', '1']));
 });
+
+test('CSV 全精度往返保留原数值，覆盖长周期与正负复利', () => {
+  for (const percent of [-90, -20, 0, 12, 20, 30, 50, 100]) {
+    for (const months of [1, 12, 600, 1200]) for (const rateMode of ['effective', 'nominal']) {
+      const row = M.calculate({ startAge: 20, expectedLifespan: 120, annualRatePercent: percent,
+        months, rateMode, terminalBalance: 100000 });
+      assert.deepEqual(CSV.parse(CSV.stringify([row]))[0], row);
+    }
+  }
+});
+test('CSV 兼容旧文件的金额舍入，在现值尺度校验且拒绝损坏的余额', () => {
+  const row = M.calculate({ startAge: 20, expectedLifespan: 120, annualRatePercent: 12, terminalBalance: 100000 });
+  const precise = ['years', 'start_age', 'end_age', 'expected_lifespan', 'annual_rate_percent'];
+  const oldCSV = M.fields.join(',') + '\n' + M.fields.map(field => row[field].toFixed(
+    field === 'monthly_rate_percent' ? 12 : precise.includes(field) ? 8 : 6)).join(',');
+  assert.doesNotThrow(() => CSV.parse(oldCSV));
+  assert.throws(() => CSV.parse(CSV.stringify([{ ...row, projected_terminal_balance: row.projected_terminal_balance + 100 }])),
+    /期末余额/);
+});
+test('CSV 年月收益率必须符合有效或名义口径，包括旧九列格式', () => {
+  for (const fields of [M.fields, M.legacyFields]) {
+    const row = M.calculate({ months: 12, annualRatePercent: 0 });
+    assert.throws(() => CSV.parse(CSV.stringify([{ ...row, annual_rate_percent: 99 }], fields)), /年收益率与月收益率/);
+    for (const rateMode of ['effective', 'nominal']) {
+      const valid = M.calculate({ annualRatePercent: 12, rateMode });
+      assert.doesNotThrow(() => CSV.parse(CSV.stringify([valid], fields)));
+    }
+  }
+});

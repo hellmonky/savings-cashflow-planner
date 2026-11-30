@@ -15,6 +15,55 @@
   const R = node ? require('./rates.js') : root.CapitalRates;
   const plannerFields = Object.freeze(['month', 'age', 'annual_rate_percent', 'monthly_rate_percent',
     'opening_balance', 'interest', 'income', 'expense', 'net_expense', 'closing_balance']);
+  // 各时点均以元比较，最多容许半分的浮点残差；不随本金现值或分配权重放大。
+  const BALANCE_TOLERANCE = .005;
+  const numericalError = () => new Error('收益率、金额与期限组合超出可可靠计算的数值范围，请调整规划假设');
+  function accumulator() {
+    let sum = 0, compensation = 0;
+    return value => {
+      const adjusted = value - compensation, next = sum + adjusted;
+      compensation = (next - sum) - adjusted;
+      return (sum = V.finite(next, '累计现值'));
+    };
+  }
+  // 与折现公式等价的反向递推，避免“支出现值减收入现值”的大数消减。
+  function capitalNeeded(inputs, terminal, amplitude) {
+    let needed = terminal;
+    for (let index = inputs.length - 1; index >= 0; index--) {
+      const input = inputs[index];
+      needed = V.nonnegative(Math.max(0, (needed + input.weight * amplitude - input.income) /
+        (1 + input.monthly_rate_percent / 100)), '所需存款');
+    }
+    return needed;
+  }
+
+  function simulate(inputs, initialCapital, amplitude, terminal) {
+    let balance = initialCapital, totalExpense = 0, totalIncome = 0, totalInterest = 0;
+    let minimumBalance = initialCapital, capitalCorrection = 0, expenseCorrection = 0;
+    const flows = inputs.map((input, index) => {
+      // 若现值的一次浮点舍入在该月会被放大到半分以上，不能承诺金额级的可靠结果。
+      // 这里只使用实际收支和实际本金，预算模式的原始权重不参与精度判断。
+      const resolution = Number.EPSILON * (initialCapital + input.incomePv + input.weightPv * amplitude) / input.discount;
+      if (!Number.isFinite(resolution) || resolution > BALANCE_TOLERANCE) throw numericalError();
+      const opening = balance, interest = V.finite(opening * (input.monthly_rate_percent / 100), '当月利息');
+      const expense = V.nonnegative(input.weight * amplitude, '当月支出');
+      balance = V.finite(opening + interest + input.income - expense, '期末余额');
+      totalExpense = V.nonnegative(totalExpense + expense, '累计支出');
+      totalIncome = V.nonnegative(totalIncome + input.income, '累计收入');
+      totalInterest = V.finite(totalInterest + interest, '累计收益');
+      minimumBalance = Math.min(minimumBalance, balance);
+      const target = index === inputs.length - 1 ? terminal : 0;
+      const shortfallPv = Math.max(0, target - balance) * input.discount;
+      capitalCorrection = Math.max(capitalCorrection, shortfallPv);
+      if (input.weightPv > 0) expenseCorrection = Math.max(expenseCorrection, shortfallPv / input.weightPv);
+      return { month: input.month, age: input.age, annual_rate_percent: input.annual_rate_percent,
+        monthly_rate_percent: input.monthly_rate_percent, opening_balance: opening, interest,
+        income: input.income, expense, net_expense: expense - input.income, closing_balance: balance };
+    });
+    return { flows, totalExpense, totalIncome, totalInterest, minimumBalance,
+      projectedTerminalBalance: balance, capitalCorrection, expenseCorrection,
+      meetsTarget: balance >= terminal - BALANCE_TOLERANCE && minimumBalance >= -BALANCE_TOLERANCE };
+  }
 
   function plan(config = {}) {
     const time = V.timeline({ ...config, months: undefined });
@@ -28,8 +77,12 @@
         [[time.startAge, defaults[kind]], [time.expectedLifespan, defaults[kind]]],
       time.startAge, time.expectedLifespan, kind);
     }
-    let logDiscount = 0, incomePv = 0, expensePv = 0, liquidityPv = 0;
-    let scale = Infinity, bindingMonth = null;
+    // 预算仅依赖相对形状。以最大锚点归一化后求“元”的公共幅度，最后才转换回输入倍数。
+    const normalization = mode === 'budget' ? Math.max(...points.expense.map(point => point[1])) || 1 : 1;
+    const weights = points.expense.map(([age, value]) => [age, value / normalization]);
+    const addIncomePv = accumulator(), addWeightPv = accumulator();
+    let logDiscount = 0, incomePv = 0, expensePv = 0;
+    let amplitude = Infinity, bindingMonth = null;
     const existing = mode === 'budget' ? V.nonnegative(config.initialCapital ?? 1000000, '已有存款') : 0;
     const inputs = Array.from({ length: time.months }, (_, index) => {
       const month = index + 1, age = time.startAge + month / 12;
@@ -38,52 +91,57 @@
       logDiscount -= Math.log1p(monthly);
       const discount = Math.exp(logDiscount);
       if (discount === 0 || !Number.isFinite(discount)) throw new Error('收益率与期限组合超出可计算的数值范围');
-      const income = C.interpolateAge(points.income, age), weight = C.interpolateAge(points.expense, age);
-      incomePv = V.nonnegative(incomePv + income * discount, '收入现值');
-      expensePv = V.nonnegative(expensePv + weight * discount, '支出现值');
-      liquidityPv = Math.max(liquidityPv, expensePv - incomePv);
+      const income = C.interpolateAge(points.income, age), weight = C.interpolateAge(weights, age);
+      incomePv = addIncomePv(income * discount);
+      expensePv = addWeightPv(weight * discount);
       if (mode === 'budget' && expensePv > 0) {
         const bound = (existing + incomePv) / expensePv;
-        if (bound < scale) { scale = bound; bindingMonth = month; }
+        if (bound < amplitude) { amplitude = bound; bindingMonth = month; }
       }
       return { month, age, annual_rate_percent: annual, monthly_rate_percent: monthly * 100,
-        income, weight, discount };
+        income, weight, discount, incomePv, weightPv: expensePv };
     });
     const finalDiscount = inputs.at(-1).discount;
-    const requiredCapital = V.nonnegative(Math.max(0, liquidityPv, expensePv - incomePv + terminal * finalDiscount), '所需存款');
-    const minimumWithoutExpenses = Math.max(0, terminal * finalDiscount - incomePv);
+    let requiredCapital = capitalNeeded(inputs, terminal, normalization);
+    const minimumWithoutExpenses = capitalNeeded(inputs, terminal, 0);
     const fundingGap = mode === 'budget' ? Math.max(0, minimumWithoutExpenses - existing) : 0;
-    const epsilon = Math.max(1e-6, Math.max(existing, requiredCapital, terminal) * 1e-10);
     let status = 'ok';
     if (mode === 'budget') {
-      if (fundingGap > epsilon) { status = 'infeasible'; scale = 0; bindingMonth = time.months; }
-      else if (expensePv === 0) { status = 'empty_distribution'; scale = 0; }
+      // 零支出可行性按实际期末金额判断，避免把现值容差用于远期金额。
+      const withoutExpenses = simulate(inputs, existing, 0, terminal);
+      if (!withoutExpenses.meetsTarget) { status = 'infeasible'; amplitude = 0; bindingMonth = time.months; }
+      else if (expensePv === 0) { status = 'empty_distribution'; amplitude = 0; }
       else {
         const bound = (existing + incomePv - terminal * finalDiscount) / expensePv;
-        if (bound < scale) { scale = bound; bindingMonth = time.months; }
-        scale = V.nonnegative(Math.max(0, scale), '支出分配倍数');
+        if (bound < amplitude) { amplitude = bound; bindingMonth = time.months; }
+        amplitude = V.nonnegative(Math.max(0, amplitude), '支出分配金额');
       }
-    } else scale = 1;
-    const initialCapital = mode === 'capital' ? requiredCapital : existing;
-    let balance = initialCapital, totalExpense = 0, totalIncome = 0, totalInterest = 0, minBalance = initialCapital;
-    const flows = inputs.map(input => {
-      const opening = balance, interest = V.finite(opening * input.monthly_rate_percent / 100, '当月利息');
-      const expense = V.nonnegative(input.weight * scale, '当月支出');
-      balance = V.finite(opening + interest + input.income - expense, '期末余额');
-      totalExpense = V.nonnegative(totalExpense + expense, '累计支出');
-      totalIncome = V.nonnegative(totalIncome + input.income, '累计收入');
-      totalInterest = V.finite(totalInterest + interest, '累计收益');
-      minBalance = Math.min(minBalance, balance);
-      return { month: input.month, age: input.age, annual_rate_percent: input.annual_rate_percent,
-        monthly_rate_percent: input.monthly_rate_percent, opening_balance: opening, interest,
-        income: input.income, expense, net_expense: expense - input.income, closing_balance: balance };
-    });
+    } else amplitude = 1;
+    let initialCapital = mode === 'capital' ? requiredCapital : existing;
+    let actual = simulate(inputs, initialCapital, amplitude, terminal);
+    // 有界的保守修正：增加本金或降低支出，修正后重新验证实际输出的逐月余额。
+    for (let attempt = 0; status === 'ok' && attempt < 3; attempt++) {
+      const correction = mode === 'capital' ? actual.capitalCorrection : actual.expenseCorrection;
+      if (correction === 0) break;
+      if (mode === 'capital') {
+        initialCapital = V.nonnegative(initialCapital + correction +
+          4 * Number.EPSILON * Math.max(initialCapital, correction), '所需存款');
+        requiredCapital = initialCapital;
+      } else {
+        if (amplitude === 0) break;
+        amplitude = Math.max(0, amplitude - correction - 4 * Number.EPSILON * amplitude);
+      }
+      actual = simulate(inputs, initialCapital, amplitude, terminal);
+    }
+    if (status !== 'infeasible' && !actual.meetsTarget) throw numericalError();
+    const scale = V.nonnegative(amplitude / normalization, '支出分配倍数');
+    const { flows, totalExpense, totalIncome, totalInterest, minimumBalance, projectedTerminalBalance } = actual;
     const summary = { mode, status, initialCapital, requiredCapital, fundingGap, bindingMonth,
       expenseScale: scale, averageExpense: totalExpense / time.months, firstExpense: flows[0].expense,
-      totalExpense, totalIncome, totalInterest, terminalBalance: terminal, projectedTerminalBalance: balance,
-      minimumBalance: minBalance, meetsTarget: balance >= terminal - epsilon && minBalance >= -epsilon,
-      netExpensePresentValue: expensePv * scale - incomePv };
-    return { timeline: time, points, expensePoints: points.expense.map(([age, value]) => [age, value * scale]), summary, flows };
+      totalExpense, totalIncome, totalInterest, terminalBalance: terminal, projectedTerminalBalance,
+      minimumBalance, meetsTarget: status !== 'infeasible' && actual.meetsTarget,
+      netExpensePresentValue: expensePv * amplitude - incomePv };
+    return { timeline: time, points, expensePoints: weights.map(([age, value]) => [age, value * amplitude]), summary, flows };
   }
   const api = { plan, plannerFields };
   if (node) module.exports = api;
